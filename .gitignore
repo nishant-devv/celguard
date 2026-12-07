@@ -1,4 +1,4 @@
-celguard
-celguard.exe
+/celguard
+/celguard.exe
 *.jsonl
-dist/
+/dist/
