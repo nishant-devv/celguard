@@ -1,0 +1,28 @@
+apiVersion: celguard.io/v1alpha1
+kind: MCPPolicy
+metadata:
+  name: kubernetes-mcp-safe
+  description: Production guardrails for Kubernetes MCP servers (e.g. containers/kubernetes-mcp-server)
+spec:
+  defaultAction: allow
+  redact:
+    enabled: true
+    placeholder: "[REDACTED]"
+  rules:
+    - name: block-prod-delete-and-exec
+      match: 'has(args.namespace) && string(args.namespace).matches("(?i)^(prod|production|kube-system|kube-public)$")'
+      deny: 'tool.name.matches("(?i).*(delete|exec|run|patch|apply|scale|cordon|drain).*")'
+      action: deny
+      message: "Mutating or destructive Kubernetes operations in protected namespaces are blocked"
+
+    - name: block-secret-reads
+      match: 'has(args.kind) || has(args.resource)'
+      deny: '(has(args.kind) ? string(args.kind) : string(args.resource)).matches("(?i)^secrets?$")'
+      action: deny
+      message: "Direct access to Kubernetes Secret objects via MCP is blocked"
+
+    - name: warn-cluster-wide-list
+      match: 'tool.name.matches("(?i).*(list|get).*")'
+      deny: '!has(args.namespace) || string(args.namespace) == ""'
+      action: warn
+      message: "Cluster-wide resource listing without a namespace filter"

@@ -1,0 +1,49 @@
+policy: kubernetes-mcp.yaml
+tests:
+  - name: allow pod logs in prod
+    tool: k8s_pod_logs
+    args:
+      namespace: prod
+      name: api-7d9f
+    expectAction: allow
+
+  - name: block pod delete in prod
+    tool: k8s_delete_pod
+    args:
+      namespace: prod
+      name: api-7d9f
+    expectAction: deny
+    expectRule: block-prod-delete-and-exec
+
+  - name: block exec in kube-system
+    tool: k8s_exec_pod
+    args:
+      namespace: kube-system
+      name: coredns-1
+    expectAction: deny
+    expectRule: block-prod-delete-and-exec
+
+  - name: block reading Kubernetes Secret
+    tool: k8s_get_resource
+    args:
+      namespace: default
+      kind: Secret
+      name: db-creds
+    expectAction: deny
+    expectRule: block-secret-reads
+
+  - name: warn on cluster-wide pod list
+    tool: k8s_list_pods
+    args: {}
+    expectAction: warn
+    expectRule: warn-cluster-wide-list
+
+  - name: redact leaked AWS key and GitHub PAT in pod logs
+    tool: k8s_pod_logs
+    args:
+      namespace: dev
+    expectAction: allow
+    responseText: "AWS_ACCESS_KEY_ID=AKIAIOSFODNN7EXAMPLE token=ghp_1234567890abcdefghijklmnop"
+    expectRedacts:
+      - aws-access-key
+      - github-token
